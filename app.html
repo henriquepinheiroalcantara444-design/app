@@ -1,0 +1,146 @@
+<script>
+  // Cria o Manifesto (Identidade do App) dinamicamente
+  const manifest = {
+    "name": "Pinheiro Tech Gestão Pro",
+    "short_name": "PinheiroTech",
+    "start_url": "./",
+    "display": "standalone",
+    "background_color": "#09090b",
+    "theme_color": "#3b82f6",
+    "icons": [{
+      "src": "https://cdn-icons-png.flaticon.com/512/5761/5761440.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }]
+  };
+  const stringManifest = JSON.stringify(manifest);
+  const blob = new Blob([stringManifest], {type: 'application/json'});
+  const manifestURL = URL.createObjectURL(blob);
+  const link = document.createElement('link');
+  link.rel = 'manifest';
+  link.href = manifestURL;
+  document.head.appendChild(link);
+
+  // Registro do Service Worker para permitir instalação e modo offline
+  if ('serviceWorker' in navigator) {
+    const swCode = `
+      self.addEventListener('install', e => {
+        e.waitUntil(caches.open('pinheiro-v1').then(cache => cache.addAll(['./'])));
+      });
+      self.addEventListener('fetch', e => {
+        e.respondWith(caches.match(e.request).then(res => res || fetch(e.request)));
+      });
+    `;
+    const swBlob = new Blob([swCode], {type: 'application/javascript'});
+    const swUrl = URL.createObjectURL(swBlob);
+    navigator.serviceWorker.register(swUrl);
+  }
+</script>
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pinheiro Tech | Gestão Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --bg: #09090b; --card: #111113; --fg: #ffffff; --muted: #a1a1aa; --border: #27272a; --primary: #3b82f6; --success: #22c55e; --error: #ef4444; --warning: #f59e0b; --radius: 10px; }
+        
+        /* Estilos do Modo Claro (Configurações) */
+        .light-mode { --bg: #f4f4f5; --card: #ffffff; --fg: #09090b; --muted: #71717a; --border: #e4e4e7; }
+
+        * { box-sizing: border-box; font-family: 'Inter', sans-serif; margin: 0; padding: 0; transition: background 0.3s, border-color 0.3s; }
+        body { background: var(--bg); color: var(--fg); padding-bottom: 60px; overflow-x: hidden; }
+        
+        /* ANIMAÇÕES ADICIONADAS */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes scaleIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        @keyframes slideRight { from { transform: translateX(-20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        .page { display: none; animation: fadeIn 0.4s ease-out; } 
+        .page.active { display: block; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; margin-bottom: 1.5rem; position: relative; transition: transform 0.2s; }
+        .card:active { transform: scale(0.99); }
+        
+        /* CORES DINÂMICAS POR STATUS */
+        .status-bancada { border-left: 5px solid var(--primary) !important; }
+        .status-peca { border-left: 5px solid var(--warning) !important; }
+        .status-pronto { border-left: 5px solid var(--success) !important; }
+        .status-entregue { border-left: 5px solid #10b981 !important; }
+        .status-cancelado { border-left: 5px solid var(--error) !important; }
+        
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 10px; font-weight: 800; text-transform: uppercase; color: white; display: inline-block; margin-top: 5px; }
+        .bg-bancada { background: var(--primary); }
+        .bg-peca { background: var(--warning); }
+        .bg-pronto { background: var(--success); }
+        .bg-entregue { background: #10b981; }
+        .bg-cancelado { background: var(--error); }
+
+        /* TELA DE LOGIN */
+        #login-screen { position: fixed; inset: 0; background: var(--bg); z-index: 5000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .login-card { background: var(--card); border: 1px solid var(--border); padding: 2.5rem; border-radius: var(--radius); width: 100%; max-width: 400px; text-align: center; animation: scaleIn 0.5s ease; }
+
+        .header { height: 64px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 1.5rem; position: sticky; top: 0; background: rgba(9,9,11,0.9); backdrop-filter: blur(10px); z-index: 100; }
+        .logo { font-weight: 800; font-size: 1.2rem; color: var(--primary); }
+        .btn-menu { background: var(--primary); border: none; color: #fff; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; transition: filter 0.2s; font-size: 1.2rem; }
+        .btn-menu:hover { filter: brightness(1.2); }
+        .header-actions { display: flex; align-items: center; gap: 10px; position: relative; }
+        .btn-notif { background: #18181b; border: 1px solid var(--border); color: #fff; width: 40px; height: 40px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; position: relative; }
+        .badge-notif { position: absolute; top: -5px; right: -5px; background: var(--error); color: white; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 10px; display: none; }
+        .notif-center { position: absolute; top: 50px; right: 0; background: #18181b; border: 1px solid var(--border); border-radius: var(--radius); width: 280px; display: none; z-index: 1001; box-shadow: 0 10px 15px rgba(0,0,0,0.5); max-height: 400px; overflow-y: auto; animation: scaleIn 0.2s ease; }
+        .notif-center.active { display: block; }
+        .notif-item { padding: 12px 15px; border-bottom: 1px solid var(--border); font-size: 12px; line-height: 1.4; animation: slideRight 0.3s ease; }
+        .notif-item:last-child { border-bottom: none; }
+        .notif-title { font-weight: 700; display: block; margin-bottom: 2px; }
+        .notif-warn { border-left: 3px solid var(--warning); }
+        .notif-err { border-left: 3px solid var(--error); }
+        
+        .nav-menu { position: absolute; top: 70px; right: 1.5rem; background: #18181b; border: 1px solid var(--border); border-radius: var(--radius); width: 220px; display: none; z-index: 1000; box-shadow: 0 10px 15px rgba(0,0,0,0.5); animation: scaleIn 0.2s ease; max-height: 80vh; overflow-y: auto; }
+        .nav-menu button { width: 100%; padding: 14px 16px; background: none; border: none; color: #fff; text-align: left; font-size: 14px; border-bottom: 1px solid var(--border); cursor: pointer; }
+        .nav-menu.active { display: block; }
+        .container { max-width: 650px; margin: 0 auto; padding: 1.5rem; }
+        
+        label { font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 6px; display: block; text-transform: uppercase; }
+        input, select, textarea { width: 100%; background: #000; border: 1px solid var(--border); border-radius: 8px; padding: 12px; color: #fff; font-size: 14px; margin-bottom: 15px; transition: border-color 0.3s; }
+        input:focus { border-color: var(--primary); outline: none; }
+        .chk-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #1f1f22; }
+        .opt-group { display: flex; gap: 4px; }
+        .opt-btn { font-size: 9px; padding: 6px 10px; border-radius: 4px; border: 1px solid var(--border); background: #18181b; color: var(--muted); cursor: pointer; font-weight: 700; transition: all 0.2s; }
+        .opt-btn.active-ok { background: var(--success); color: #000; border: none; transform: scale(1.05); }
+        .opt-btn.active-bad { background: var(--error); color: #fff; border: none; transform: scale(1.05); }
+        .opt-btn.active-na { background: var(--muted); color: #000; border: none; }
+        .btn-main { background: var(--primary); color: #fff; border: none; padding: 16px; border-radius: 8px; font-weight: 700; width: 100%; cursor: pointer; margin-top: 10px; transition: 0.2s; }
+        .btn-main:active { transform: scale(0.97); filter: brightness(0.9); }
+        .btn-sec { background: #18181b; border: 1px solid var(--border); color: #fff; padding: 12px; border-radius: 8px; width: 100%; cursor: pointer; font-size: 13px; margin-bottom: 10px; }
+        .btn-del { background: rgba(239, 68, 68, 0.1); color: var(--error); border: 1px solid var(--error); padding: 5px 10px; border-radius: 4px; font-size: 10px; cursor: pointer; float: right; }
+        
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 2000; display: none; align-items: center; justify-content: center; padding: 1rem; backdrop-filter: blur(4px); }
+        .modal-body { background: var(--bg); border: 1px solid var(--border); padding: 1.5rem; border-radius: var(--radius); width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; animation: scaleIn 0.3s ease; }
+        .dash-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 15px; }
+        .mini-card { background: #18181b; padding: 12px; border-radius: 8px; border: 1px solid var(--border); animation: fadeIn 0.5s ease forwards; }
+        #notif-container { position: fixed; bottom: 20px; right: 20px; z-index: 3000; display: flex; flex-direction: column; gap: 10px; }
+        .notif { background: #18181b; border-left: 4px solid var(--primary); color: #fff; padding: 12px 20px; border-radius: 4px; font-size: 13px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 15px; }
+        .photo-box { background: #000; aspect-ratio: 1; border-radius: 6px; border: 1px dashed var(--border); display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; transition: 0.3s; }
+        .photo-box img { width: 100%; height: 100%; object-fit: cover; animation: fadeIn 0.5s; }
+        
+        .cat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 15px; }
+        .cat-btn { background: #18181b; border: 1px solid var(--border); color: #fff; padding: 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; text-align: center; }
+        .cat-btn:hover { border-color: var(--primary); background: #27272a; }
+        .solucao-card { background: #000; border: 1px solid var(--border); padding: 12px; border-radius: 8px; margin-bottom: 10px; border-left: 3px solid var(--primary); }
+        .panic-box { background: #000; border: 1px solid var(--border); padding: 15px; border-radius: 8px; font-family: monospace; font-size: 12px; color: #22c55e; min-height: 100px; }
+
+        @media print {
+            body * { visibility: hidden; }
+            #print-content, #print-content * { visibility: visible; }
+            #print-content { position: absolute; left: 0; top: 0; width: 100%; color: black !important; background: white !important; }
+            .modal { background: white !important; border:none !important; }
+            .btn-main, .btn-sec, .btn-del { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+...
